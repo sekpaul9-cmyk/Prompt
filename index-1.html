@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PromptForge — AI Prompt Engineer</title>
+<script>
+  /* Apply saved theme immediately to avoid flash */
+  (function() {
+    var t = 'dark';
+    try { t = localStorage.getItem('pf-theme') || 'dark'; } catch(e) {}
+    document.documentElement.setAttribute('data-theme', t);
+  })();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<style>
+  /* ── DARK THEME (default) ── */
+  [data-theme="dark"] {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --surface2: #1a1a24;
+    --border: #2a2a3a;
+    --accent: #7c5cfc;
+    --accent2: #fc5c7d;
+    --accent3: #5cf8c8;
+    --text: #e8e8f0;
+    --muted: #7070a0;
+    --glow: rgba(124,92,252,0.25);
+    --grid-line: rgba(124,92,252,0.04);
+    --shadow: rgba(0,0,0,0.4);
+    --tip-bg: rgba(124,92,252,0.07);
+    --tip-border: rgba(124,92,252,0.2);
+    --err-bg: rgba(252,92,125,0.1);
+    --err-border: rgba(252,92,125,0.3);
+  }
+
+  /* ── LIGHT THEME ── */
+  [data-theme="light"] {
+    --bg: #f4f4fa;
+    --surface: #ffffff;
+    --surface2: #eeeef8;
+    --border: #d0d0e8;
+    --accent: #6040e8;
+    --accent2: #e8305a;
+    --accent3: #0cb87a;
+    --text: #1a1a2e;
+    --muted: #7070a0;
+    --glow: rgba(96,64,232,0.18);
+    --grid-line: rgba(96,64,232,0.05);
+    --shadow: rgba(0,0,0,0.08);
+    --tip-bg: rgba(96,64,232,0.06);
+    --tip-border: rgba(96,64,232,0.18);
+    --err-bg: rgba(232,48,90,0.07);
+    --err-border: rgba(232,48,90,0.25);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    min-height: 100vh;
+    overflow-x: hidden;
+    transition: background 0.3s, color 0.3s;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 48px;
+  }
+  .header-left { display: flex; align-items: center; gap: 16px; flex: 1; min-width: 0; }
+
+  .logo-mark {
+    width: 44px; height: 44px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 20px; flex-shrink: 0;
+    box-shadow: 0 0 24px var(--glow);
+  }
+
+  h1 { font-family: 'Syne', sans-serif; font-size: 26px; font-weight: 800; letter-spacing: -0.5px; }
+  h1 span { color: var(--accent); }
+  .tagline { font-size: 11px; color: var(--muted); letter-spacing: 2px; text-transform: uppercase; margin-top: 2px; }
+
+  /* ── THEME TOGGLE ── */
+  .theme-toggle {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 50px;
+    padding: 7px 14px;
+    cursor: pointer;
+    display: flex; align-items: center; gap: 8px;
+    color: var(--muted);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    transition: all 0.2s;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+  .toggle-track {
+    width: 32px; height: 18px;
+    background: var(--border);
+    border-radius: 9px;
+    position: relative;
+    transition: background 0.3s;
+    flex-shrink: 0;
+  }
+  [data-theme="light"] .toggle-track { background: var(--accent); }
+  .toggle-knob {
+    position: absolute; top: 2px; left: 2px;
+    width: 14px; height: 14px;
+    background: white; border-radius: 50%;
+    transition: transform 0.3s;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  }
+  [data-theme="light"] .toggle-knob { transform: translateX(14px); }
+
+  /* ── STEPS ── */
+  .steps { display: flex; align-items: center; margin-bottom: 36px; }
+  .step {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); transition: color 0.3s;
+  }
+  .step.active { color: var(--accent); }
+  .step.done   { color: var(--accent3); }
+  .step-num {
+    width: 24px; height: 24px; border-radius: 50%;
+    border: 1px solid currentColor;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700;
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .step.active .step-num { background: var(--accent); border-color: var(--accent); color: white; box-shadow: 0 0 12px var(--glow); }
+  .step.done   .step-num { background: var(--accent3); border-color: var(--accent3); color: #0a0a0f; }
+  .step-connector { flex: 1; height: 1px; background: var(--border); margin: 0 12px; max-width: 60px; }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 20px;
+    display: none;
+    animation: fadeUp 0.4s ease;
+    box-shadow: 0 4px 24px var(--shadow);
+    transition: background 0.3s, border-color 0.3s;
+  }
+  .panel.active { display: block; }
+  @keyframes fadeUp { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:translateY(0); } }
+
+  .panel-label { font-size: 10px; letter-spacing: 3px; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+  .panel-title { font-family: 'Syne', sans-serif; font-size: 20px; font-weight: 700; margin-bottom: 20px; }
+
+  /* ── IDEA INPUT ── */
+  .idea-input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; color: var(--text);
+    font-family: 'Space Mono', monospace; font-size: 14px;
+    padding: 16px 18px; resize: vertical; min-height: 100px;
+    outline: none; transition: border-color 0.2s, box-shadow 0.2s, background 0.3s;
+    line-height: 1.6;
+  }
+  .idea-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,92,252,0.12); }
+  .idea-input::placeholder { color: var(--muted); }
+
+  /* ── CHIPS ── */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .chip {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 20px; padding: 5px 12px;
+    font-size: 11px; color: var(--muted); cursor: pointer;
+    transition: all 0.2s; font-family: 'Space Mono', monospace;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent); background: rgba(124,92,252,0.08); }
+
+  /* ── OPTIONS GRID ── */
+  .options-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 10px; margin-top: 4px; }
+  .opt-card {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; cursor: pointer;
+    transition: all 0.2s; display: flex; align-items: center; gap: 10px;
+  }
+  .opt-card:hover    { border-color: var(--accent); background: rgba(124,92,252,0.06); }
+  .opt-card.selected { border-color: var(--accent); background: rgba(124,92,252,0.12); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .opt-icon  { font-size: 18px; flex-shrink: 0; }
+  .opt-label { font-size: 12px; font-weight: 700; color: var(--text); line-height: 1.3; }
+  .opt-sub   { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  /* ── ADVANCED ── */
+  .advanced-toggle {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 11px; letter-spacing: 1px; text-transform: uppercase;
+    color: var(--muted); cursor: pointer; margin-top: 20px;
+    user-select: none; transition: color 0.2s;
+  }
+  .advanced-toggle:hover { color: var(--accent); }
+  .advanced-toggle .chevron { transition: transform 0.3s; display: inline-block; }
+  .advanced-toggle.open .chevron { transform: rotate(180deg); }
+  .advanced-section { display: none; margin-top: 16px; }
+  .advanced-section.open { display: block; }
+
+  .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  @media (max-width: 600px) { .field-row { grid-template-columns: 1fr; } }
+
+  .field label { display: block; font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: var(--muted); margin-bottom: 7px; }
+  .field select, .field input {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 8px; color: var(--text);
+    font-family: 'Space Mono', monospace; font-size: 13px;
+    padding: 10px 12px; outline: none;
+    transition: border-color 0.2s, background 0.3s; appearance: none;
+  }
+  .field select:focus, .field input:focus { border-color: var(--accent); }
+  .field select option { background: var(--surface2); color: var(--text); }
+
+  /* ── BUTTONS ── */
+  .btn-row { display: flex; gap: 12px; margin-top: 24px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 22px; border-radius: 10px;
+    font-family: 'Space Mono', monospace; font-size: 13px;
+    font-weight: 700; cursor: pointer; border: none;
+    transition: all 0.2s; letter-spacing: 0.5px;
+  }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), #9c7cff); color: white; box-shadow: 0 4px 20px var(--glow); }
+  .btn-primary:hover  { transform: translateY(-1px); box-shadow: 0 6px 28px var(--glow); }
+  .btn-primary:active { transform: translateY(0); }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* ── LOADING ── */
+  .loading-bar { height: 2px; background: var(--border); border-radius: 2px; margin: 16px 0; overflow: hidden; display: none; }
+  .loading-bar.active { display: block; }
+  .loading-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2), var(--accent3)); border-radius: 2px; animation: loadAnim 1.8s ease-in-out infinite; }
+  @keyframes loadAnim { 0%{width:0%;margin-left:0} 50%{width:70%;margin-left:10%} 100%{width:0%;margin-left:100%} }
+
+  /* ── PROMPT CARDS ── */
+  .prompts-container { display: flex; flex-direction: column; gap: 16px; }
+  .prompt-card {
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 12px; overflow: hidden;
+    transition: border-color 0.2s, background 0.3s;
+    animation: fadeUp 0.5s ease both;
+  }
+  .prompt-card:hover { border-color: var(--accent); }
+
+  .prompt-card-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 12px 16px; background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    transition: background 0.3s;
+  }
+
+  .prompt-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
+    padding: 4px 10px; border-radius: 20px; font-weight: 700;
+  }
+  .badge-chain    { background: rgba(124,92,252,0.15); color: var(--accent); }
+  .badge-expert   { background: rgba(252,92,125,0.15); color: var(--accent2); }
+  .badge-creative { background: rgba(92,248,200,0.15); color: var(--accent3); }
+  .badge-claude   { background: linear-gradient(135deg,rgba(124,92,252,0.2),rgba(252,92,125,0.2)); color: #b490f5; }
+  .badge-deep     { background: rgba(255,200,80,0.15); color: #ffc850; }
+  .badge-socratic { background: rgba(80,200,255,0.15); color: #50c8ff; }
+
+  /* ── COPY BUTTON ── */
+  .prompt-copy-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 6px;
+    padding: 6px 12px;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.2s;
+    display: flex; align-items: center; gap: 5px;
+    user-select: none;
+    min-width: 72px;
+    justify-content: center;
+  }
+  .prompt-copy-btn:hover  { border-color: var(--accent3); color: var(--accent3); }
+  .prompt-copy-btn.copied { border-color: var(--accent3); color: var(--accent3); background: rgba(92,248,200,0.08); }
+
+  .prompt-body {
+    padding: 18px; font-size: 13px; line-height: 1.75;
+    color: var(--text); white-space: pre-wrap; word-break: break-word;
+  }
+  .prompt-why {
+    padding: 10px 18px 14px; font-size: 11px; color: var(--muted);
+    border-top: 1px solid var(--border); font-style: italic;
+  }
+
+  .tip-bar {
+    background: var(--tip-bg); border: 1px solid var(--tip-border);
+    border-radius: 10px; padding: 14px 18px;
+    font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.6;
+    display: none;
+  }
+  .tip-bar.visible { display: block; }
+  .tip-bar strong { color: var(--accent); }
+
+  .error-msg {
+    background: var(--err-bg); border: 1px solid var(--err-border);
+    border-radius: 10px; padding: 14px 18px;
+    font-size: 13px; color: var(--accent2); margin-top: 12px; display: none;
+  }
+  .error-msg.visible { display: block; }
+
+  .sep { height: 1px; background: var(--border); margin: 24px 0; }
+
+  .result-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+  .result-title  { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; }
+  .result-count  { font-size: 11px; color: var(--muted); letter-spacing: 1px; }
+
+  footer { text-align: center; font-size: 11px; color: var(--muted); margin-top: 60px; letter-spacing: 1px; }
+  footer span { color: var(--accent); }
+
+  /* clipboard fallback */
+  #copyTemp { position: fixed; top: -9999px; left: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="header-left">
+      <div class="logo-mark">⚡</div>
+      <div>
+        <h1>Prompt<span>Forge</span></h1>
+        <div class="tagline">AI Prompt Engineer · Optimized for Claude &amp; All LLMs</div>
+      </div>
+    </div>
+    <button class="theme-toggle" onclick="toggleTheme()">
+      <span id="themeIcon">☀️</span>
+      <div class="toggle-track"><div class="toggle-knob"></div></div>
+    </button>
+  </header>
+
+  <!-- API KEY BANNER -->
+  <div id="apiBanner" style="
+    background: var(--tip-bg); border: 1px solid var(--tip-border);
+    border-radius: 12px; padding: 14px 18px; margin-bottom: 24px;
+    font-size: 12px; line-height: 1.6; display: none;
+  ">
+    <div style="color:var(--accent);font-size:10px;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px;">🔑 API Key Required</div>
+    <p style="color:var(--muted);margin-bottom:10px;">
+      Running outside Claude.ai? Paste your <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color:var(--accent);">Anthropic API key</a> below. It stays local — never sent anywhere except Anthropic.
+    </p>
+    <div style="display:flex;gap:8px;align-items:center;">
+      <input id="apiKeyInput" type="password"
+        placeholder="sk-ant-…"
+        style="flex:1;background:var(--bg);border:1px solid var(--border);border-radius:8px;
+               color:var(--text);font-family:'Space Mono',monospace;font-size:13px;
+               padding:9px 12px;outline:none;transition:border-color 0.2s;"
+        oninput="saveApiKey(this.value)"
+        onfocus="this.style.borderColor='var(--accent)'"
+        onblur="this.style.borderColor=''"
+      />
+      <button onclick="document.getElementById('apiBanner').style.display='none'"
+        style="background:transparent;border:1px solid var(--border);border-radius:8px;
+               color:var(--muted);font-family:'Space Mono',monospace;font-size:11px;
+               padding:9px 14px;cursor:pointer;white-space:nowrap;">
+        Hide
+      </button>
+    </div>
+  </div>
+  <div class="steps">
+    <div class="step active" id="step1"><div class="step-num">1</div><span>Your Idea</span></div>
+    <div class="step-connector"></div>
+    <div class="step" id="step2"><div class="step-num">2</div><span>Configure</span></div>
+    <div class="step-connector"></div>
+    <div class="step" id="step3"><div class="step-num">3</div><span>Prompts</span></div>
+  </div>
+
+  <!-- PANEL 1 -->
+  <div class="panel active" id="panel1">
+    <div class="panel-label">Step 01</div>
+    <div class="panel-title">What do you want the AI to do?</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:1px;text-transform:uppercase;">Quick ideas →</p>
+    <div class="chips">
+      <div class="chip" onclick="setIdea('Explain quantum entanglement simply')">⚛️ Quantum entanglement</div>
+      <div class="chip" onclick="setIdea('Write a product launch email for a new app')">📧 Product launch email</div>
+      <div class="chip" onclick="setIdea('Debug my Python code and explain what went wrong')">🐛 Debug code</div>
+      <div class="chip" onclick="setIdea('Help me brainstorm names for a sustainable fashion brand')">💡 Brand naming</div>
+      <div class="chip" onclick="setIdea('Summarize a long research paper into key insights')">📄 Summarize research</div>
+      <div class="chip" onclick="setIdea('Create a study plan to learn machine learning in 3 months')">🎓 ML study plan</div>
+      <div class="chip" onclick="setIdea('Write a persuasive essay on renewable energy')">✍️ Persuasive essay</div>
+      <div class="chip" onclick="setIdea('Analyze the pros and cons of remote work')">⚖️ Analyze topic</div>
+    </div>
+    <textarea class="idea-input" id="ideaInput" placeholder="e.g. Help me write a cover letter for a UX design job at a startup…" rows="4"></textarea>
+    <div class="btn-row">
+      <button class="btn btn-primary" onclick="goToStep2()">Configure Options →</button>
+    </div>
+  </div>
+
+  <!-- PANEL 2 -->
+  <div class="panel" id="panel2">
+    <div class="panel-label">Step 02</div>
+    <div class="panel-title">Configure your prompt strategy</div>
+    <p style="font-size:11px;color:var(--muted);margin-bottom:12px;letter-spacing:1px;text-transform:uppercase;">Prompt Style</p>
+    <div class="options-grid" id="styleGrid">
+      <div class="opt-card selected" data-val="chain" onclick="selectOpt(this,'styleGrid')">
+        <div class="opt-icon">🔗</div><div><div class="opt-label">Chain of Thought</div><div class="opt-sub">Step-by-step reasoning</div></div>
+      </div>
+      <div class="opt-card" data-val="expert" onclick="selectOpt(this,'styleGrid')">
+        <div class="opt-icon">🎓</div><div><div class="opt-label">Expert Role</div><div class="opt-sub">Act as a specialist</div></div>
+      </div>
+      <div class="opt-card" data-val="creative" onclick="selectOpt(this,'styleGrid')">
+        <div class="opt-icon">🎨</div><div><div class="opt-label">Creative</div><div class="opt-sub">Imaginative output</div></div>
+      </div>
+      <div class="opt-card" data-val="claude" onclick="selectOpt(this,'styleGrid')">
+        <div class="opt-icon">⚡</div><div><div class="opt-label">Claude-Optimized</div><div class="opt-sub">XML tags + structure</div></div>
+      </div>
+      <div class="opt-card" data-val="deep" onclick="selectOpt(this,'styleGrid')">
+        <div class="opt-icon">🔬</div><div><div class="opt-label">Deep Analysis</div><div class="opt-sub">Thorough breakdown</div></div>
+      </div>
+      <div class="opt-card" data-val="socratic" onclick="selectOpt(this,'styleGrid')">
+        <div class="opt-icon">🤔</div><div><div class="opt-label">Socratic</div><div class="opt-sub">Challenge assumptions</div></div>
+      </div>
+    </div>
+
+    <div class="advanced-toggle" id="advToggle" onclick="toggleAdvanced()">
+      <span class="chevron">▾</span> Advanced Settings
+    </div>
+    <div class="advanced-section" id="advSection">
+      <div class="field-row">
+        <div class="field">
+          <label>Output Format</label>
+          <select id="formatSel">
+            <option value="flexible">Flexible (let AI decide)</option>
+            <option value="structured">Structured with headers</option>
+            <option value="bullets">Bullet points</option>
+            <option value="narrative">Narrative prose</option>
+            <option value="table">Table / comparison</option>
+            <option value="code">Code + explanation</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Tone</label>
+          <select id="toneSel">
+            <option value="professional">Professional</option>
+            <option value="casual">Casual &amp; friendly</option>
+            <option value="academic">Academic</option>
+            <option value="concise">Ultra-concise</option>
+            <option value="creative">Creative &amp; expressive</option>
+          </select>
+        </div>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label>Audience</label>
+          <select id="audienceSel">
+            <option value="general">General public</option>
+            <option value="expert">Domain expert</option>
+            <option value="student">Student / learner</option>
+            <option value="executive">Executive / decision-maker</option>
+            <option value="child">Child / young learner</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Depth</label>
+          <select id="depthSel">
+            <option value="overview">High-level overview</option>
+            <option value="balanced">Balanced depth</option>
+            <option value="comprehensive">Comprehensive deep-dive</option>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Additional context / constraints (optional)</label>
+        <input type="text" id="contextInput" placeholder="e.g. Keep under 300 words, avoid jargon, focus on practical tips…" />
+      </div>
+    </div>
+
+    <div class="btn-row">
+      <button class="btn btn-primary" id="forgeBtn" onclick="generatePrompts()">⚡ Forge Prompts</button>
+      <button class="btn btn-ghost" onclick="goToStep1()">← Back</button>
+    </div>
+    <div class="loading-bar" id="loadingBar"><div class="loading-fill"></div></div>
+    <div class="error-msg" id="errorMsg"></div>
+  </div>
+
+  <!-- PANEL 3 -->
+  <div class="panel" id="panel3">
+    <div class="result-header">
+      <div>
+        <div class="panel-label">Step 03</div>
+        <div class="result-title">Your Engineered Prompts</div>
+      </div>
+      <div class="result-count" id="resultCount"></div>
+    </div>
+    <div class="tip-bar" id="tipBar"></div>
+    <div class="sep"></div>
+    <div class="prompts-container" id="promptsContainer"></div>
+    <div class="btn-row" style="margin-top:28px">
+      <button class="btn btn-primary" id="regenBtn" onclick="generatePrompts()">⚡ Regenerate</button>
+      <button class="btn btn-ghost" onclick="goToStep1()">← Start Over</button>
+    </div>
+    <div class="loading-bar" id="loadingBar3"><div class="loading-fill"></div></div>
+  </div>
+
+  <footer>Built with <span>PromptForge</span> · Engineered for Claude, GPT, Gemini &amp; beyond</footer>
+</div>
+
+<!-- Clipboard fallback textarea — single instance, never re-appended -->
+<textarea id="copyTemp" readonly tabindex="-1" aria-hidden="true"></textarea>
+
+<script>
+/* ─────────────── THEME ─────────────── */
+var currentTheme = document.documentElement.getAttribute('data-theme') || 'dark';
+
+/* Sync icon with the theme that was already applied in <head> */
+(function() {
+  var icon = document.getElementById('themeIcon');
+  if (icon) icon.textContent = currentTheme === 'dark' ? '☀️' : '🌙';
+})();
+
+function applyTheme(theme) {
+  currentTheme = theme;
+  document.documentElement.setAttribute('data-theme', theme);
+  document.getElementById('themeIcon').textContent = theme === 'dark' ? '☀️' : '🌙';
+  try { localStorage.setItem('pf-theme', theme); } catch(e) {}
+}
+
+function toggleTheme() {
+  applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+}
+
+/* ─────────────── API KEY ─────────────── */
+function getApiKey() {
+  var el = document.getElementById('apiKeyInput');
+  if (el && el.value.trim()) return el.value.trim();
+  try { return localStorage.getItem('pf-apikey') || ''; } catch(e) { return ''; }
+}
+
+function saveApiKey(val) {
+  try { if (val) localStorage.setItem('pf-apikey', val); else localStorage.removeItem('pf-apikey'); } catch(e) {}
+}
+
+/* Show banner and restore saved key if not running inside Claude.ai proxy */
+(function() {
+  var savedKey = '';
+  try { savedKey = localStorage.getItem('pf-apikey') || ''; } catch(e) {}
+  /* Heuristic: if there's a saved key, or if we're on file:// protocol, show the banner */
+  var isFile = (location.protocol === 'file:');
+  var banner = document.getElementById('apiBanner');
+  var keyInput = document.getElementById('apiKeyInput');
+  if (banner && (isFile || savedKey)) {
+    banner.style.display = 'block';
+    if (keyInput && savedKey) keyInput.value = savedKey;
+  }
+})();
+
+/* ─────────────── COPY ─────────────── */
+function copyPrompt(btn) {
+  var card = btn.closest('.prompt-card');
+  var text = card ? (card.querySelector('.prompt-body').textContent || '') : '';
+
+  function markSuccess() {
+    btn.innerHTML = '✓ Copied!';
+    btn.classList.add('copied');
+    setTimeout(function() { btn.innerHTML = '⧉ Copy'; btn.classList.remove('copied'); }, 2000);
+  }
+
+  if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    navigator.clipboard.writeText(text).then(markSuccess).catch(function() {
+      execCommandCopy(text, markSuccess);
+    });
+  } else {
+    execCommandCopy(text, markSuccess);
+  }
+}
+
+function execCommandCopy(text, cb) {
+  /* reuse existing #copyTemp, never re-append */
+  var ta = document.getElementById('copyTemp');
+  ta.removeAttribute('disabled');
+  ta.value = text;
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:2em;height:2em;padding:0;border:none;outline:none;box-shadow:none;background:transparent;opacity:0;z-index:9999;';
+  ta.focus();
+  ta.select();
+  ta.setSelectionRange(0, 999999);
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch(e) {}
+  ta.style.cssText = 'position:fixed;top:-9999px;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;';
+  if (ok) { cb(); } else {
+    alert('Auto-copy unavailable — select the text and press Ctrl/Cmd+C.');
+  }
+}
+
+/* ─────────────── STATE ─────────────── */
+var selectedStyle = 'chain';
+var isGenerating  = false;
+
+function setIdea(text) {
+  document.getElementById('ideaInput').value = text;
+}
+
+function selectOpt(el, gridId) {
+  var cards = document.querySelectorAll('#' + gridId + ' .opt-card');
+  for (var i = 0; i < cards.length; i++) cards[i].classList.remove('selected');
+  el.classList.add('selected');
+  selectedStyle = el.dataset.val;
+}
+
+function toggleAdvanced() {
+  document.getElementById('advToggle').classList.toggle('open');
+  document.getElementById('advSection').classList.toggle('open');
+}
+
+function goToStep1() { setActivePanel(1); }
+
+function goToStep2() {
+  var inp = document.getElementById('ideaInput');
+  if (!inp.value.trim()) {
+    inp.style.borderColor = 'var(--accent2)';
+    inp.focus();
+    setTimeout(function() { inp.style.borderColor = ''; }, 1500);
+    return;
+  }
+  setActivePanel(2);
+}
+
+function setActivePanel(n) {
+  for (var i = 1; i <= 3; i++) {
+    document.getElementById('panel' + i).classList.toggle('active', i === n);
+    var s = document.getElementById('step' + i);
+    s.classList.remove('active', 'done');
+    if (i < n) s.classList.add('done');
+    else if (i === n) s.classList.add('active');
+  }
+}
+
+function setLoading(on) {
+  var bar  = document.getElementById('loadingBar');
+  var bar3 = document.getElementById('loadingBar3');
+  var btn  = document.getElementById('forgeBtn');
+  var regen = document.getElementById('regenBtn');
+  if (bar)  bar.classList.toggle('active', on);
+  if (bar3) bar3.classList.toggle('active', on);
+  if (btn) {
+    btn.disabled    = on;
+    btn.textContent = on ? '⏳ Forging…' : '⚡ Forge Prompts';
+  }
+  if (regen) {
+    regen.disabled    = on;
+    regen.textContent = on ? '⏳ Forging…' : '⚡ Regenerate';
+  }
+  isGenerating = on;
+}
+
+function showError(msg) {
+  var el = document.getElementById('errorMsg');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('visible');
+}
+
+function clearError() {
+  var el = document.getElementById('errorMsg');
+  if (el) { el.textContent = ''; el.classList.remove('visible'); }
+}
+
+/* ─────────────── HELPERS ─────────────── */
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/**
+ * Robustly extract a JSON object from a string that may contain
+ * markdown fences, preamble, or trailing text.
+ */
+function extractJSON(raw) {
+  if (!raw) throw new Error('Empty response from API');
+
+  // 1. Strip ```json ... ``` or ``` ... ``` fences
+  var stripped = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+
+  // 2. Try direct parse on stripped
+  try { return JSON.parse(stripped); } catch(e) {}
+
+  // 3. Find first '{' and last '}' and extract
+  var start = raw.indexOf('{');
+  var end   = raw.lastIndexOf('}');
+  if (start !== -1 && end !== -1 && end > start) {
+    try { return JSON.parse(raw.slice(start, end + 1)); } catch(e) {}
+  }
+
+  throw new Error('Could not parse JSON from response. Raw: ' + raw.slice(0, 200));
+}
+
+/**
+ * fetch with a timeout (ms). Returns a Promise that rejects on timeout.
+ */
+function fetchWithTimeout(url, options, ms) {
+  ms = ms || 30000;
+  return new Promise(function(resolve, reject) {
+    var timer = setTimeout(function() {
+      reject(new Error('Request timed out after ' + (ms / 1000) + 's. Please try again.'));
+    }, ms);
+    fetch(url, options).then(function(r) {
+      clearTimeout(timer);
+      resolve(r);
+    }).catch(function(e) {
+      clearTimeout(timer);
+      reject(e);
+    });
+  });
+}
+
+/**
+ * Call Anthropic API with up to `retries` attempts on transient errors.
+ */
+async function callWithRetry(url, options, retries) {
+  retries = retries || 2;
+  var lastErr;
+  for (var attempt = 0; attempt <= retries; attempt++) {
+    try {
+      var resp = await fetchWithTimeout(url, options, 30000);
+
+      /* HTTP-level errors */
+      if (!resp.ok) {
+        var errBody = '';
+        try { var j = await resp.json(); errBody = (j.error && j.error.message) ? j.error.message : JSON.stringify(j); } catch(e) {}
+        var status = resp.status;
+        /* Don't retry client errors (4xx) except 429 rate-limit */
+        if (status >= 400 && status < 500 && status !== 429) {
+          if (status === 401) throw new Error('API key missing or invalid (401). Add your key using the 🔑 banner, or open this app inside Claude.ai.');
+          if (status === 404) throw new Error('Model not found (404). Check your API key is valid and the app is up to date.');
+          if (status === 400) throw new Error('Bad request (400): ' + errBody);
+          throw new Error('Client error ' + status + ': ' + errBody);
+        }
+        throw new Error('API error ' + status + ': ' + (errBody || resp.statusText));
+      }
+
+      return resp;
+    } catch(e) {
+      lastErr = e;
+      /* Don't retry non-retriable errors */
+      if (e.message && (e.message.indexOf('401') !== -1 || e.message.indexOf('400') !== -1 || e.message.indexOf('authentication') !== -1)) {
+        throw e;
+      }
+      if (attempt < retries) {
+        /* Exponential back-off: 1s, 2s */
+        await new Promise(function(res) { setTimeout(res, 1000 * (attempt + 1)); });
+      }
+    }
+  }
+  throw lastErr;
+}
+
+/* ─────────────── GENERATE ─────────────── */
+async function generatePrompts() {
+  if (isGenerating) return;
+
+  var idea = document.getElementById('ideaInput').value.trim();
+  if (!idea) { goToStep1(); return; }
+
+  var format   = document.getElementById('formatSel').value;
+  var tone     = document.getElementById('toneSel').value;
+  var audience = document.getElementById('audienceSel').value;
+  var depth    = document.getElementById('depthSel').value;
+  var context  = document.getElementById('contextInput').value.trim();
+
+  /* ── Switch to results panel, reset UI ── */
+  setActivePanel(3);
+  clearError();
+
+  var container   = document.getElementById('promptsContainer');
+  var tipBar      = document.getElementById('tipBar');
+  var resultCount = document.getElementById('resultCount');
+
+  container.innerHTML   = '<div style="color:var(--muted);font-size:13px;padding:28px 0;text-align:center;letter-spacing:1px;">⚡ FORGING PROMPTS…</div>';
+  tipBar.innerHTML      = '';
+  tipBar.classList.remove('visible');
+  resultCount.textContent = '';
+
+  setLoading(true);
+
+  var systemPrompt = [
+    'You are PromptForge, an elite prompt engineer. Transform a raw idea into 4 expertly crafted AI prompts.',
+    '',
+    'You know advanced techniques: chain-of-thought, expert role framing, XML structuring, few-shot priming, constraint anchoring, metacognition triggers.',
+    '',
+    'Return ONLY valid JSON — absolutely no preamble, no markdown fences, no trailing text:',
+    '{"tip":"...","prompts":[{"style":"...","badge":"...","prompt":"...","why":"..."},{"style":"...","badge":"...","prompt":"...","why":"..."},{"style":"...","badge":"...","prompt":"...","why":"..."},{"style":"...","badge":"...","prompt":"...","why":"..."}]}',
+    '',
+    'badge must be one of: chain | expert | creative | claude | deep | socratic',
+    'Keep each prompt under 160 words. Keep each why under 18 words. tip should be 1-2 sentences.'
+  ].join('\n');
+
+  var userMsg = [
+    'Idea: "' + idea + '"',
+    'Style: ' + selectedStyle + ' | Format: ' + format + ' | Tone: ' + tone + ' | Audience: ' + audience + ' | Depth: ' + depth + (context ? '\nConstraints: ' + context : ''),
+    '',
+    '4 prompt variations:',
+    '1. Preferred style (' + selectedStyle + ') with clear output format instructions',
+    '2. Claude-optimized — use XML tags like <task> <context> <format> <constraints>',
+    '3. Unexpected creative framing that unlocks hidden depth in the topic',
+    '4. Power combo merging 2+ techniques for maximum quality output'
+  ].join('\n');
+
+  var badgeMap = {
+    chain:    ['Chain of Thought', 'badge-chain'],
+    expert:   ['Expert Role',      'badge-expert'],
+    creative: ['Creative',         'badge-creative'],
+    claude:   ['Claude-Optimized', 'badge-claude'],
+    deep:     ['Deep Analysis',    'badge-deep'],
+    socratic: ['Socratic',         'badge-socratic'],
+  };
+
+  try {
+    var resp = await callWithRetry(
+      'https://api.anthropic.com/v1/messages',
+      {
+        method: 'POST',
+        headers: (function() {
+          var h = { 'Content-Type': 'application/json', 'anthropic-version': '2023-06-01' };
+          var key = getApiKey();
+          if (key) h['x-api-key'] = key;
+          return h;
+        })(),
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 4000,
+          system: systemPrompt,
+          messages: [{ role: 'user', content: userMsg }]
+        })
+      },
+      2  /* up to 2 retries = 3 total attempts */
+    );
+
+    var data = await resp.json();
+
+    /* Surface API-level errors */
+    if (data.error) throw new Error(data.error.message || JSON.stringify(data.error));
+    if (!data.content || !data.content.length) throw new Error('Empty content array in API response.');
+
+    /* Concatenate all text blocks */
+    var raw = data.content.map(function(b) { return b.type === 'text' ? (b.text || '') : ''; }).join('');
+    var parsed = extractJSON(raw);
+
+    /* Validate structure */
+    if (!parsed || !Array.isArray(parsed.prompts) || parsed.prompts.length === 0) {
+      throw new Error('API returned an unexpected structure. Please regenerate.');
+    }
+
+    /* ── Render results ── */
+    if (parsed.tip) {
+      tipBar.innerHTML = '<strong>💡 Prompt Insight:</strong> ' + escHtml(parsed.tip);
+      tipBar.classList.add('visible');
+    }
+
+    resultCount.textContent = parsed.prompts.length + ' prompt' + (parsed.prompts.length !== 1 ? 's' : '') + ' generated';
+    container.innerHTML = '';
+
+    parsed.prompts.forEach(function(p, i) {
+      if (!p || typeof p.prompt !== 'string') return; /* skip malformed entries */
+      var badgeKey = (p.badge || '').toLowerCase();
+      var badgeInfo = badgeMap[badgeKey] || ['Custom', 'badge-chain'];
+      var label = badgeInfo[0];
+      var cls   = badgeInfo[1];
+
+      var card = document.createElement('div');
+      card.className = 'prompt-card';
+      card.style.animationDelay = (i * 0.09) + 's';
+      card.innerHTML =
+        '<div class="prompt-card-header">' +
+          '<span class="prompt-badge ' + cls + '">' + escHtml(label) + '</span>' +
+          '<button class="prompt-copy-btn" onclick="copyPrompt(this)">⧉ Copy</button>' +
+        '</div>' +
+        '<div class="prompt-body">' + escHtml(p.prompt) + '</div>' +
+        '<div class="prompt-why">↳ ' + escHtml(p.why || '') + '</div>';
+      container.appendChild(card);
+    });
+
+    if (!container.children.length) {
+      throw new Error('No valid prompts in the response. Please try again.');
+    }
+
+  } catch(e) {
+    container.innerHTML = '';
+    /* Show API key banner on auth errors */
+    if (e.message && (e.message.indexOf('401') !== -1 || e.message.indexOf('404') !== -1)) {
+      document.getElementById('apiBanner').style.display = 'block';
+    }
+    /* Show error inside panel 3 so the user can regenerate */
+    var err = document.createElement('div');
+    err.className = 'error-msg visible';
+    err.textContent = '⚠ ' + (e.message || 'Unknown error. Please try again.');
+    container.appendChild(err);
+    resultCount.textContent = '';
+  } finally {
+    setLoading(false);
+  }
+}
+</script>
+</body>
+</html>
